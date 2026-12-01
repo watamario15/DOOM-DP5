@@ -5,43 +5,46 @@ $(error "Please set DEVKITSH4 in your environment. export DEVKITSH4=<path to sdk
 endif
 include $(DEVKITSH4)/exword_rules
 
-TARGET		:= doom
-SOURCEDIR	:= src
-APPID		:= DOOMX
-APPMOD		:= $(TARGET).d01
-APPTITLE	:= DOOM EX-word
-MODNAME		:= doom01
+TARGET       := doom
+MODNAME      := doom01
+APPTITLE     := DOOM EX-word
+APPID        := DOOMX
+APPMOD       := $(TARGET).d01
 
-CFILES		:= $(wildcard $(SOURCEDIR)/*.c) $(wildcard $(SOURCEDIR)/libc/*.c)
-SFILES		:= $(wildcard $(SOURCEDIR)/libc/*.s)
-OBJECTS		:= $(CFILES:.c=.o) $(SFILES:.s=.o)
+SOURCEDIR    := src
+HTMLDIR      := html
+INSTALLDIR   := $(HOME)/.local/share/exword
+BUILDS       := ja cn
+EXCLUDE      :=
+CFILES       := $(filter-out $(EXCLUDE),$(wildcard $(SOURCEDIR)/*.c)) $(wildcard $(SOURCEDIR)/libc/*.c)
+SFILES       := $(wildcard $(SOURCEDIR)/*.s) $(wildcard $(SOURCEDIR)/libc/*.s)
+OBJECTS      := $(CFILES:.c=.o) $(SFILES:.s=.o)
 
-LDFLAGS := -nostdlib -L$(DEVKITPRO)/libdataplus/lib -ldataplus -lgraphics -lsh4a -lgcc
-CFLAGS  := -fno-builtin -I$(DEVKITPRO)/libdataplus/include -I$(SOURCEDIR) -I$(SOURCEDIR)/libc/include -O2 -ffunction-sections -fdata-sections -Wall
-ASFLAGS := -m4-nofpu
+CC_OPTS      :=
+LDFLAGS      := -std=gnu17 -nostdlib -L$(DEVKITPRO)/libdataplus/lib -ldataplus -lgraphics -lsh4a -Wl,--gc-sections
+CFLAGS       := -std=gnu17 -fno-builtin -I$(DEVKITPRO)/libdataplus/include -I$(SOURCEDIR) -I$(SOURCEDIR)/libc/include -ffunction-sections -fdata-sections -O3 $(CC_OPTS)
+ASFLAGS      := -std=gnu17 -m4-nofpu
 
-LDFLAGS += -Wl,--gc-sections
+app: $(addprefix build/,$(addsuffix /$(APPID),$(BUILDS)))
 
-.PHONY: clean app html
-
-app: $(TARGET).d01 html
-	@mkdir -p build/ja/$(APPID)
-	@cp $(TARGET).d01 build/ja/$(APPID)/
-	@cp html/ja/*.htm build/ja/$(APPID)/
-	@touch build/ja/$(APPID)/fileinfo.cji
-	@echo built build/ja/$(APPID)
-
-$(TARGET).d01: $(TARGET).elf
+.SECONDEXPANSION:
+build/%/$(APPID): $(TARGET).d01 $$(wildcard $(HTMLDIR)/$$*/*.htm)
+	@echo building $* version in $@...
+	@mkdir -p $@
+	@cp $(TARGET).d01 $@
+	@for f in $(HTMLDIR)/$*/*.htm; do \
+		sed -e 's/@APPTITLE/$(APPTITLE)/g' -e 's/@APPID/$(APPID)/g' -e 's/@APPMOD/$(APPMOD)/g' $$f > $@/$$(basename $$f); \
+	done
+	@touch $@/fileinfo.cji
 
 $(TARGET).elf: $(OBJECTS)
 
-html:
-	@mkdir -p html/ja
-	@for n in 3 4 5 6 7 8 9 10 11 12 13 14 15; do \
-		printf 'dicapl="700"\r\nid="DOOMX"\r\nhistory="OFF"\r\nkjump="OFF"\r\n\r\n#switch;\r\n' > html/ja/infodp$$n.htm; \
-		printf 'more_srch="OFF"\r\nnarrow_srch="OFF"\r\norder_srch="OFF"\r\ncenter="OFF"\r\ntts_lang="of"\r\naddin="ON,doom.d01"\r\njp_lang="of"\r\npic_prev="OFF"\r\nlist_idec="OFF"\r\n' > html/ja/infogt$$n.htm; \
-	done
-	@printf '<html>\r\n<head>\r\n<title>DOOM EX-word</title>\r\n<meta name="soft" content="OFF">\r\n</head>\r\n<body>\r\n</body>\r\n</html>\r\n' > html/ja/diction.htm
+install: app
+	@echo installing to $(INSTALLDIR)...
+	@mkdir -p $(INSTALLDIR)
+	@cp -r build/* $(INSTALLDIR)/
+	@echo 'You can now install this app to EX-word by `dict install $(APPID)` in libexword.'
 
 clean:
-	@rm -fr build html $(OBJECTS) $(TARGET).elf $(TARGET).d01 $(TARGET).elf.map
+	@echo clean $(OBJECTS) $(TARGET).elf $(TARGET).elf.map $(TARGET).d01
+	@rm -fr build $(OBJECTS) $(TARGET).elf $(TARGET).elf.map $(TARGET).d01

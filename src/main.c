@@ -394,7 +394,7 @@ static void fatal_msg(const char *s)
 int main(void *ptr)
 {
 	int frame_count = 0;
-	(void)ptr;
+	if (*(long *)ptr == 1) return -1;
 
 	memmgr_init();	/* heap MUST be initialized before any malloc */
 	cpg_turbo_on();
