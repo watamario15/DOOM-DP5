@@ -15,6 +15,7 @@
 #ifndef DOOM_HOST_TEST
 #include <sh4a/input/keypad.h>
 #include <sh4a/input/exword_keys.h>
+#include <sh4a/cpg.h>
 #include <graphics/lcdc.h>
 #include <syscalls/syscalls.h>
 #include "font8x8.h"
@@ -26,23 +27,18 @@ static unsigned long g_saved_frqcr = 0;
 
 static void cpg_turbo_on(void)
 {
-	unsigned long v = REG_FRQCR;
-	g_saved_frqcr = v;
-	v = (v & 0x7F0FFFFFUL) | 0x00100000UL;
-	REG_FRQCR = v;
-	REG_FRQCR = v | 0x80000000UL;
-	while (REG_LSTATUS & 1UL)
-		;
+	g_saved_frqcr = REG_FRQCR;
+	set_pll_mult(0b011011);
+	set_bclk_div(CLK_DIV_4);
+	set_shclk_div(CLK_DIV_4);
+	frqcr_kick();
 }
 
 static void cpg_turbo_off(void)
 {
 	if (g_saved_frqcr) {
-		unsigned long v = (REG_FRQCR & 0x7F0FFFFFUL) | (g_saved_frqcr & 0x00F00000UL);
-		REG_FRQCR = v;
-		REG_FRQCR = v | 0x80000000UL;
-		while (REG_LSTATUS & 1UL)
-			;
+		REG_FRQCR = g_saved_frqcr;
+		frqcr_kick();
 	}
 }
 
